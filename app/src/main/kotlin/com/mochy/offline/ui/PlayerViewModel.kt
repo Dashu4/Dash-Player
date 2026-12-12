@@ -1,0 +1,414 @@
+package com.mochy.offline.ui
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.mochy.offline.MochyOfflineApp
+import com.mochy.offline.data.Album
+import com.mochy.offline.data.Artist
+import com.mochy.offline.data.AudioLabState
+import com.mochy.offline.data.DacInfo
+import com.mochy.offline.data.LyricsData
+import com.mochy.offline.data.OtgFolder
+import com.mochy.offline.data.Playlist
+import com.mochy.offline.data.Song
+import com.mochy.offline.debug.DebugLogger
+import com.mochy.offline.service.OfflineMusicService
+import com.mochy.offline.service.OfflineMusicService.Companion.toMediaItem
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.guava.await
+import kotlinx.coroutines.launch
+
+data class MainUiState(
+    val localSongs: List<Song> = emptyList(),
+    val otgSongs: List<Song> = emptyList(),
+    val otgFolders: List<OtgFolder> = emptyList(),
+    val detectedVolumes: List<String> = emptyList(),
+    val albums: List<Album> = emptyList(),
+    val artists: List<Artist> = emptyList(),
+    val playlists: List<Playlist> = emptyList(),
+    val searchQuery: String = "",
+    val isScanning: Boolean = false,
+    val currentSong: Song? = null,
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val shuffleEnabled: Boolean = false,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val lyricsEnabled: Boolean = true,
+    val onlineLyricsEnabled: Boolean = true,
+    val showLyricsPanel: Boolean = false,
+    val currentLyrics: LyricsData? = null,
+    val audioLab: AudioLabState = AudioLabState(),
+    val connectedDac: DacInfo? = null
+)
+
+class PlayerViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application as MochyOfflineApp
+    private val _state = MutableStateFlow(
+        MainUiState(
+            lyricsEnabled = app.preferences.lyricsEnabled.value,
+            onlineLyricsEnabled = app.preferences.onlineLyricsEnabled.value,
+            audioLab = app.audioLabController.state.value,
+            connectedDac = app.dacManager.connectedDac.value,
+            playlists = app.preferences.playlists.value
+        )
+    )
+    val state: StateFlow<MainUiState> = _state.asStateFlow()
+
+    private var controller: MediaController? = null
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            _state.update { it.copy(isPlaying = isPlaying) }
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val all = _state.value.localSongs + _state.value.otgSongs
+            val song = all.firstOrNull { it.id == mediaItem?.mediaId }
+            _state.update { it.copy(currentSong = song, currentLyrics = null) }
+            if (song != null && _state.value.lyricsEnabled) {
+                loadLyricsFor(song)
+            }
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            _state.update { it.copy(shuffleEnabled = shuffleModeEnabled) }
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            _state.update { it.copy(repeatMode = repeatMode) }
+        }
+    }
+
+    init {
+        connectController()
+        refreshLibrary()
+        observeStorageEvents()
+        observeLyricsSetting()
+        observeAudioLabAndDac()
+        startPositionTicker()
+    }
+
+    val eqPresets: List<String> get() = app.audioLabController.presets.keys.toList()
+
+    private fun observeAudioLabAndDac() {
+        viewModelScope.launch {
+            app.audioLabController.state.collect { lab ->
+                _state.update { it.copy(audioLab = lab) }
+            }
+        }
+        viewModelScope.launch {
+            app.dacManager.connectedDac.collect { dac ->
+                _state.update { it.copy(connectedDac = dac) }
+            }
+        }
+        viewModelScope.launch {
+            app.preferences.playlists.collect { list ->
+                _state.update { it.copy(playlists = list) }
+            }
+        }
+    }
+
+    private fun connectController() {
+        viewModelScope.launch {
+            try {
+                val token = SessionToken(
+                    app,
+                    ComponentName(app, OfflineMusicService::class.java)
+                )
+                val ctrl = MediaController.Builder(app, token).buildAsync().await()
+                ctrl.addListener(playerListener)
+                controller = ctrl
+                _state.update {
+                    it.copy(
+                        isPlaying = ctrl.isPlaying,
+                        shuffleEnabled = ctrl.shuffleModeEnabled,
+                        repeatMode = ctrl.repeatMode
+                    )
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun observeStorageEvents() {
+        viewModelScope.launch {
+            app.storageEvents.collect {
+                refreshLibrary()
+            }
+        }
+    }
+
+    private fun observeLyricsSetting() {
+        viewModelScope.launch {
+            app.preferences.lyricsEnabled.collect { enabled ->
+                _state.update {
+                    it.copy(
+                        lyricsEnabled = enabled,
+                        showLyricsPanel = if (!enabled) false else it.showLyricsPanel,
+                        currentLyrics = if (!enabled) null else it.currentLyrics
+                    )
+                }
+                if (enabled) {
+                    _state.value.currentSong?.let { loadLyricsFor(it) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            app.preferences.onlineLyricsEnabled.collect { allowOnline ->
+                _state.update { it.copy(onlineLyricsEnabled = allowOnline) }
+                if (allowOnline && _state.value.lyricsEnabled) {
+                    _state.value.currentSong?.let { loadLyricsFor(it) }
+                }
+            }
+        }
+    }
+
+    private fun startPositionTicker() {
+        viewModelScope.launch {
+            while (true) {
+                val ctrl = controller
+                if (ctrl != null && ctrl.isPlaying) {
+                    _state.update {
+                        it.copy(
+                            positionMs = ctrl.currentPosition.coerceAtLeast(0L),
+                            durationMs = ctrl.duration.coerceAtLeast(0L)
+                        )
+                    }
+                }
+                delay(500L)
+            }
+        }
+    }
+
+    fun refreshLibrary() {
+        viewModelScope.launch {
+            _state.update { it.copy(isScanning = true) }
+            val local = app.mediaStoreRepository.loadLocalSongs()
+            val detected = app.otgStorageManager.detectRemovableVolumes()
+            val folders = mutableListOf<OtgFolder>()
+            val otgSongs = mutableListOf<Song>()
+
+            for (treeUri in app.preferences.otgTreeUris.value) {
+                val (folder, songs) = app.otgStorageManager.scanOtgFolder(treeUri)
+                folders.add(folder)
+                otgSongs.addAll(songs)
+            }
+
+            val combined = local + otgSongs
+            val albums = combined.groupBy { it.album }.entries
+                .sortedBy { it.key.lowercase() }
+                .map { (name, tracks) ->
+                    Album(
+                        id = tracks.first().albumId,
+                        name = name,
+                        artist = tracks.first().artist,
+                        artworkUri = tracks.firstNotNullOfOrNull { it.artworkUri },
+                        songCount = tracks.size
+                    )
+                }
+
+            val artists = combined.groupBy { it.artist }.entries
+                .sortedBy { it.key.lowercase() }
+                .map { (name, tracks) ->
+                    Artist(
+                        name = name,
+                        songCount = tracks.size,
+                        albumCount = tracks.map { it.album }.distinct().size
+                    )
+                }
+
+            _state.update {
+                it.copy(
+                    localSongs = local,
+                    otgSongs = otgSongs,
+                    otgFolders = folders,
+                    detectedVolumes = detected,
+                    albums = albums,
+                    artists = artists,
+                    isScanning = false
+                )
+            }
+            DebugLogger.log("Library", "Scanned ${local.size} local, ${otgSongs.size} OTG songs")
+        }
+    }
+
+    fun createPlaylist(name: String) {
+        val created = app.preferences.createPlaylist(name)
+        DebugLogger.log("Playlist", "Created '${created.name}'")
+    }
+
+    fun deletePlaylist(playlistId: String) {
+        app.preferences.deletePlaylist(playlistId)
+        DebugLogger.log("Playlist", "Deleted playlist $playlistId")
+    }
+
+    fun addSongToPlaylist(playlistId: String, songId: String) {
+        app.preferences.addSongToPlaylist(playlistId, songId)
+        DebugLogger.log("Playlist", "Added song to playlist")
+    }
+
+    fun removeSongFromPlaylist(playlistId: String, songId: String) {
+        app.preferences.removeSongFromPlaylist(playlistId, songId)
+    }
+
+    fun sendDebugReport() {
+        val s = _state.value
+        val report = DebugLogger.buildReport(
+            context = app,
+            localCount = s.localSongs.size,
+            otgCount = s.otgSongs.size,
+            playlistCount = s.playlists.size
+        )
+        DebugLogger.shareReport(app, report)
+    }
+
+    fun addOtgFolder(treeUri: Uri) {
+        try {
+            app.contentResolver.takePersistableUriPermission(
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+        }
+        app.preferences.addOtgTreeUri(treeUri.toString())
+        refreshLibrary()
+    }
+
+    fun removeOtgFolder(treeUriString: String) {
+        app.preferences.removeOtgTreeUri(treeUriString)
+        refreshLibrary()
+    }
+
+    fun playSong(song: Song, queue: List<Song>) {
+        val ctrl = controller ?: return
+        val index = queue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+        ctrl.setMediaItems(queue.map { it.toMediaItem() }, index, 0L)
+        ctrl.prepare()
+        ctrl.play()
+        _state.update { it.copy(currentSong = song, isPlaying = true, currentLyrics = null) }
+        if (_state.value.lyricsEnabled) {
+            loadLyricsFor(song)
+        }
+    }
+
+    fun playExternalUri(uri: Uri) {
+        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Audio Track"
+        val song = Song(
+            id = "ext:${uri.hashCode()}",
+            title = name,
+            artist = "External / OTG",
+            album = "Opened File",
+            albumId = 0L,
+            durationMs = 0L,
+            uri = uri,
+            artworkUri = null,
+            isOtg = true
+        )
+        playSong(song, listOf(song))
+    }
+
+    fun togglePlayPause() {
+        val ctrl = controller ?: return
+        if (ctrl.isPlaying) ctrl.pause() else ctrl.play()
+    }
+
+    fun skipNext() {
+        controller?.seekToNextMediaItem()
+    }
+
+    fun skipPrevious() {
+        controller?.seekToPreviousMediaItem()
+    }
+
+    fun seekTo(positionMs: Long) {
+        controller?.seekTo(positionMs)
+        _state.update { it.copy(positionMs = positionMs) }
+    }
+
+    fun toggleShuffle() {
+        val ctrl = controller ?: return
+        ctrl.shuffleModeEnabled = !ctrl.shuffleModeEnabled
+    }
+
+    fun cycleRepeat() {
+        val ctrl = controller ?: return
+        ctrl.repeatMode = when (ctrl.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    fun setSearchQuery(query: String) {
+        _state.update { it.copy(searchQuery = query) }
+    }
+
+    /** Master enable/disable option for lyrics (from Settings or Player). */
+    fun setLyricsEnabled(enabled: Boolean) {
+        app.preferences.setLyricsEnabled(enabled)
+        if (!enabled) app.lyricsRepository.clearCache()
+    }
+
+    /** Toggle online lyrics fetching (LRCLIB). */
+    fun setOnlineLyricsEnabled(enabled: Boolean) {
+        app.preferences.setOnlineLyricsEnabled(enabled)
+    }
+
+    // Audio Lab controls
+    val audioLabController get() = app.audioLabController
+    fun setAudioLabEnabled(enabled: Boolean) = app.audioLabController.setEnabled(enabled)
+    fun setEqPreset(preset: String) = app.audioLabController.applyPreset(preset)
+    fun setEqBandLevel(bandIndex: Int, levelMb: Int) = app.audioLabController.setBandLevel(bandIndex, levelMb)
+    fun setBassBoost(strength: Int) = app.audioLabController.setBassBoost(strength)
+    fun setVirtualizer(strength: Int) = app.audioLabController.setVirtualizer(strength)
+    fun setLoudnessGain(gainMb: Int) = app.audioLabController.setLoudnessGain(gainMb)
+    fun refreshDac() = app.dacManager.refresh()
+
+    /** Quick option button inside the Now Playing screen to show/hide lyrics. */
+    fun toggleLyricsPanel() {
+        if (!_state.value.lyricsEnabled) {
+            setLyricsEnabled(true)
+            _state.update { it.copy(showLyricsPanel = true) }
+            _state.value.currentSong?.let { loadLyricsFor(it) }
+            return
+        }
+        val next = !_state.value.showLyricsPanel
+        _state.update { it.copy(showLyricsPanel = next) }
+        if (next && _state.value.currentLyrics == null) {
+            _state.value.currentSong?.let { loadLyricsFor(it) }
+        }
+    }
+
+    private fun loadLyricsFor(song: Song) {
+        viewModelScope.launch {
+            val loaded = app.lyricsRepository.loadLyrics(
+                song = song,
+                enabled = _state.value.lyricsEnabled,
+                allowOnline = _state.value.onlineLyricsEnabled
+            )
+            if (_state.value.currentSong?.id == song.id) {
+                _state.update { it.copy(currentLyrics = loaded) }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        controller?.removeListener(playerListener)
+        controller?.release()
+        controller = null
+        super.onCleared()
+    }
+}

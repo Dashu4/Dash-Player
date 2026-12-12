@@ -1,0 +1,186 @@
+package com.mochy.offline.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+class AppPreferences(context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _lyricsEnabled = MutableStateFlow(prefs.getBoolean(KEY_LYRICS_ENABLED, true))
+    val lyricsEnabled: StateFlow<Boolean> = _lyricsEnabled.asStateFlow()
+
+    private val _onlineLyricsEnabled = MutableStateFlow(prefs.getBoolean(KEY_ONLINE_LYRICS, true))
+    val onlineLyricsEnabled: StateFlow<Boolean> = _onlineLyricsEnabled.asStateFlow()
+
+    private val _audioLabEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUDIO_LAB_ENABLED, false))
+    val audioLabEnabled: StateFlow<Boolean> = _audioLabEnabled.asStateFlow()
+
+    private val _bassBoost = MutableStateFlow(prefs.getInt(KEY_BASS_BOOST, 0))
+    val bassBoost: StateFlow<Int> = _bassBoost.asStateFlow()
+
+    private val _virtualizer = MutableStateFlow(prefs.getInt(KEY_VIRTUALIZER, 0))
+    val virtualizer: StateFlow<Int> = _virtualizer.asStateFlow()
+
+    private val _loudnessMb = MutableStateFlow(prefs.getInt(KEY_LOUDNESS_MB, 0))
+    val loudnessMb: StateFlow<Int> = _loudnessMb.asStateFlow()
+
+    private val _eqPreset = MutableStateFlow(prefs.getString(KEY_EQ_PRESET, "Flat") ?: "Flat")
+    val eqPreset: StateFlow<String> = _eqPreset.asStateFlow()
+
+    private val _otgTreeUris = MutableStateFlow(prefs.getStringSet(KEY_OTG_URIS, emptySet())?.toSet() ?: emptySet())
+    val otgTreeUris: StateFlow<Set<String>> = _otgTreeUris.asStateFlow()
+
+    private val _playlists = MutableStateFlow(loadPlaylistsFromPrefs())
+    val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
+
+    private fun loadPlaylistsFromPrefs(): List<Playlist> {
+        val raw = prefs.getString(KEY_PLAYLISTS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val idsArr = obj.optJSONArray("songIds") ?: JSONArray()
+                    val ids = buildList {
+                        for (j in 0 until idsArr.length()) {
+                            add(idsArr.getString(j))
+                        }
+                    }
+                    add(
+                        Playlist(
+                            id = obj.getString("id"),
+                            name = obj.getString("name"),
+                            songIds = ids
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun savePlaylistsToPrefs(list: List<Playlist>) {
+        val arr = JSONArray()
+        for (p in list) {
+            val obj = JSONObject()
+            obj.put("id", p.id)
+            obj.put("name", p.name)
+            val ids = JSONArray()
+            p.songIds.forEach { ids.put(it) }
+            obj.put("songIds", ids)
+            arr.put(obj)
+        }
+        prefs.edit().putString(KEY_PLAYLISTS, arr.toString()).apply()
+        _playlists.value = list
+    }
+
+    fun createPlaylist(name: String): Playlist {
+        val clean = name.trim().ifEmpty { "My Playlist" }
+        val newPlaylist = Playlist(
+            id = UUID.randomUUID().toString(),
+            name = clean,
+            songIds = emptyList()
+        )
+        savePlaylistsToPrefs(_playlists.value + newPlaylist)
+        return newPlaylist
+    }
+
+    fun deletePlaylist(playlistId: String) {
+        savePlaylistsToPrefs(_playlists.value.filterNot { it.id == playlistId })
+    }
+
+    fun addSongToPlaylist(playlistId: String, songId: String) {
+        val updated = _playlists.value.map { p ->
+            if (p.id == playlistId && songId !in p.songIds) {
+                p.copy(songIds = p.songIds + songId)
+            } else p
+        }
+        savePlaylistsToPrefs(updated)
+    }
+
+    fun removeSongFromPlaylist(playlistId: String, songId: String) {
+        val updated = _playlists.value.map { p ->
+            if (p.id == playlistId) {
+                p.copy(songIds = p.songIds.filterNot { it == songId })
+            } else p
+        }
+        savePlaylistsToPrefs(updated)
+    }
+
+    fun setLyricsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_LYRICS_ENABLED, enabled).apply()
+        _lyricsEnabled.value = enabled
+    }
+
+    fun setOnlineLyricsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ONLINE_LYRICS, enabled).apply()
+        _onlineLyricsEnabled.value = enabled
+    }
+
+    fun setAudioLabEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUDIO_LAB_ENABLED, enabled).apply()
+        _audioLabEnabled.value = enabled
+    }
+
+    fun setBassBoost(strength: Int) {
+        val clamped = strength.coerceIn(0, 1000)
+        prefs.edit().putInt(KEY_BASS_BOOST, clamped).apply()
+        _bassBoost.value = clamped
+    }
+
+    fun setVirtualizer(strength: Int) {
+        val clamped = strength.coerceIn(0, 1000)
+        prefs.edit().putInt(KEY_VIRTUALIZER, clamped).apply()
+        _virtualizer.value = clamped
+    }
+
+    fun setLoudnessMb(gainMb: Int) {
+        val clamped = gainMb.coerceIn(0, 1500)
+        prefs.edit().putInt(KEY_LOUDNESS_MB, clamped).apply()
+        _loudnessMb.value = clamped
+    }
+
+    fun setEqPreset(presetName: String) {
+        prefs.edit().putString(KEY_EQ_PRESET, presetName).apply()
+        _eqPreset.value = presetName
+    }
+
+    fun getBandLevel(bandIndex: Int): Int =
+        prefs.getInt("${KEY_EQ_BAND_PREFIX}$bandIndex", 0)
+
+    fun setBandLevel(bandIndex: Int, levelMb: Int) {
+        prefs.edit().putInt("${KEY_EQ_BAND_PREFIX}$bandIndex", levelMb).apply()
+    }
+
+    fun addOtgTreeUri(uriString: String) {
+        val updated = (_otgTreeUris.value + uriString)
+        prefs.edit().putStringSet(KEY_OTG_URIS, updated).apply()
+        _otgTreeUris.value = updated
+    }
+
+    fun removeOtgTreeUri(uriString: String) {
+        val updated = (_otgTreeUris.value - uriString)
+        prefs.edit().putStringSet(KEY_OTG_URIS, updated).apply()
+        _otgTreeUris.value = updated
+    }
+
+    companion object {
+        private const val PREFS_NAME = "dash_player_prefs"
+        private const val KEY_LYRICS_ENABLED = "lyrics_enabled"
+        private const val KEY_ONLINE_LYRICS = "online_lyrics_enabled"
+        private const val KEY_AUDIO_LAB_ENABLED = "audio_lab_enabled"
+        private const val KEY_BASS_BOOST = "bass_boost"
+        private const val KEY_VIRTUALIZER = "virtualizer"
+        private const val KEY_LOUDNESS_MB = "loudness_mb"
+        private const val KEY_EQ_PRESET = "eq_preset"
+        private const val KEY_EQ_BAND_PREFIX = "eq_band_"
+        private const val KEY_OTG_URIS = "otg_tree_uris"
+        private const val KEY_PLAYLISTS = "playlists_json"
+    }
+}
