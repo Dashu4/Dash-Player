@@ -32,6 +32,37 @@ class AppPreferences(context: Context) {
     private val _eqPreset = MutableStateFlow(prefs.getString(KEY_EQ_PRESET, "Flat") ?: "Flat")
     val eqPreset: StateFlow<String> = _eqPreset.asStateFlow()
 
+    fun hasSavedDolbyAtmos(): Boolean = prefs.contains(KEY_DOLBY_ATMOS)
+    fun getDolbyAtmos(defaultVal: Boolean): Boolean = prefs.getBoolean(KEY_DOLBY_ATMOS, defaultVal)
+    fun setDolbyAtmos(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DOLBY_ATMOS, enabled).apply()
+    }
+
+    fun getSurroundWidth(): Float = prefs.getFloat(KEY_SURROUND_WIDTH, 0.70f)
+    fun setSurroundWidth(width: Float) {
+        prefs.edit().putFloat(KEY_SURROUND_WIDTH, width.coerceIn(0f, 1f)).apply()
+    }
+
+    fun getMegaBassEnabled(): Boolean = prefs.getBoolean(KEY_MEGA_BASS_ENABLED, false)
+    fun setMegaBassEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_MEGA_BASS_ENABLED, enabled).apply()
+    }
+
+    fun getMegaBassMode(): String = prefs.getString(KEY_MEGA_BASS_MODE, "Deep") ?: "Deep"
+    fun setMegaBassMode(mode: String) {
+        prefs.edit().putString(KEY_MEGA_BASS_MODE, mode).apply()
+    }
+
+    fun getMegaBassLevel(): Int = prefs.getInt(KEY_MEGA_BASS_LEVEL, 50)
+    fun setMegaBassLevel(level: Int) {
+        prefs.edit().putInt(KEY_MEGA_BASS_LEVEL, level.coerceIn(0, 100)).apply()
+    }
+
+    fun getCleanSubRumble(): Boolean = prefs.getBoolean(KEY_CLEAN_SUB_RUMBLE, true)
+    fun setCleanSubRumble(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CLEAN_SUB_RUMBLE, enabled).apply()
+    }
+
     private val _otgTreeUris = MutableStateFlow(prefs.getStringSet(KEY_OTG_URIS, emptySet())?.toSet() ?: emptySet())
     val otgTreeUris: StateFlow<Set<String>> = _otgTreeUris.asStateFlow()
 
@@ -211,6 +242,12 @@ class AppPreferences(context: Context) {
         private const val KEY_LOUDNESS_MB = "loudness_mb"
         private const val KEY_EQ_PRESET = "eq_preset"
         private const val KEY_EQ_BAND_PREFIX = "eq_band_"
+        private const val KEY_DOLBY_ATMOS = "dolby_atmos_enabled"
+        private const val KEY_SURROUND_WIDTH = "surround_width"
+        private const val KEY_MEGA_BASS_ENABLED = "mega_bass_enabled"
+        private const val KEY_MEGA_BASS_MODE = "mega_bass_mode"
+        private const val KEY_MEGA_BASS_LEVEL = "mega_bass_level"
+        private const val KEY_CLEAN_SUB_RUMBLE = "clean_sub_rumble"
         private const val KEY_OTG_URIS = "otg_tree_uris"
         private const val KEY_SCAN_ALL_MUSIC = "scan_all_music"
         private const val KEY_CUSTOM_FOLDERS = "custom_music_folders"

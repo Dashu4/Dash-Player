@@ -396,6 +396,40 @@ fun AudioLabScreen(
             }
         }
 
+        // Mega Bass (Sony Clear Bass inspired dual-biquad DSP)
+        FxCard {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Mega Bass", color = DashText, fontWeight = FontWeight.SemiBold)
+                    Text("Dual-biquad 60 Hz / 110 Hz punchy bass with soft limiter", color = DashTextMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                DashSwitch(checked = audioLab.megaBassEnabled, onCheckedChange = controller::setMegaBassEnabled)
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Punch", "Deep", "Extreme").forEach { mode ->
+                    DashChip(
+                        label = mode,
+                        selected = audioLab.megaBassMode == mode,
+                        onClick = { controller.setMegaBassMode(mode) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            LabeledSlider(
+                label = "Bass strength",
+                valueText = "${audioLab.megaBassLevel}%",
+                value = audioLab.megaBassLevel.toFloat(),
+                range = 0f..100f,
+                enabled = audioLab.enabled && audioLab.megaBassEnabled,
+                onValueChange = { controller.setMegaBassLevel(it.toInt()) }
+            )
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Clean sub-rumble (28 Hz cut)", color = DashTextMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                DashSwitch(checked = audioLab.cleanSubRumble, onCheckedChange = controller::setCleanSubRumble)
+            }
+        }
+
         // Dolby Atmos & Surround
         FxCard {
             SurroundRingGraphic(active = audioLab.enabled && audioLab.dolbyAtmosEnabled)
@@ -403,16 +437,33 @@ fun AudioLabScreen(
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Dolby Atmos & surround", color = DashText, fontWeight = FontWeight.SemiBold)
-                    Text("Surround rendering for local & OTG tracks", color = DashTextMuted, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (audioLab.hasAtmosDecoder || audioLab.hasAndroidSpatializer) {
+                            "Auto-enabled for this device • Hardware + Surround"
+                        } else {
+                            "Software Binaural Surround active on unsupported phones"
+                        },
+                        color = DashTextMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 DashSwitch(checked = audioLab.dolbyAtmosEnabled, onCheckedChange = controller::setDolbyAtmosEnabled)
             }
             Spacer(modifier = Modifier.height(10.dp))
+            LabeledSlider(
+                label = "Surround width",
+                valueText = "${(audioLab.surroundWidth * 100).toInt()}%",
+                value = audioLab.surroundWidth,
+                range = 0f..1f,
+                enabled = audioLab.enabled && audioLab.dolbyAtmosEnabled,
+                onValueChange = controller::setSurroundWidth
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column {
                     Text("ATMOS DECODER", color = DashTextMuted, fontSize = 11.sp)
                     Text(
-                        if (audioLab.hasAtmosDecoder) "Yes" else "Not available",
+                        if (audioLab.hasAtmosDecoder) "Yes (Default ON)" else "Software Fallback",
                         color = if (audioLab.hasAtmosDecoder) DashAccent else DashTextMuted,
                         fontWeight = FontWeight.Medium
                     )

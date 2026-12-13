@@ -634,7 +634,7 @@ fun MochyOfflineScreen(
                     }
 
                     Text(
-                        "Dash Player v1.2.0 • com.dash.music • Android 6.0+",
+                        "Dash Player v1.3.0 • com.dash.music • Android 6.0+",
                         color = MochyTextMuted,
                         style = MaterialTheme.typography.labelSmall
                     )

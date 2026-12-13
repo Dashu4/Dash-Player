@@ -101,12 +101,19 @@ data class AudioLabState(
     val audio8dDepth: Float = 0.85f,    // 0..1
     val audio8dReverbPct: Int = 40,     // 0..100
 
-    // Spatial / Mono / Dolby Atmos
+    // Spatial / Mono / Dolby Atmos & Software Surround
     val spatialAudioEnabled: Boolean = false,
     val monoAudioEnabled: Boolean = false,
     val dolbyAtmosEnabled: Boolean = false,
+    val surroundWidth: Float = 0.70f,   // 0..1 for Software Binaural Surround
     val hasAtmosDecoder: Boolean = false,
     val hasAndroidSpatializer: Boolean = false,
+
+    // Mega Bass (Sony Clear Bass inspired dual-biquad DSP)
+    val megaBassEnabled: Boolean = false,
+    val megaBassMode: String = "Deep",  // Punch, Deep, Extreme
+    val megaBassLevel: Int = 50,        // 0..100
+    val cleanSubRumble: Boolean = true, // 28 Hz high-pass cut
 
     // Playback Speed & Pitch
     val speedPreset: String = "Normal",

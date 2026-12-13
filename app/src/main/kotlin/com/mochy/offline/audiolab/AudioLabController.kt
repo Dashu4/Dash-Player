@@ -39,16 +39,32 @@ class AudioLabController(
 
     private val hasAtmosDecoder: Boolean = detectAtmosDecoder()
     private val hasAndroidSpatializer: Boolean = detectSpatializer(context)
+    private val deviceSupportsSurround: Boolean = hasAtmosDecoder || hasAndroidSpatializer
+
+    // Default Dolby Atmos & Surround ON if the phone actually supports Atmos or Android Spatializer!
+    private val initialDolbyAtmos: Boolean = if (preferences.hasSavedDolbyAtmos()) {
+        preferences.getDolbyAtmos(deviceSupportsSurround)
+    } else {
+        deviceSupportsSurround
+    }
+    private val initialMasterEnabled: Boolean =
+        preferences.audioLabEnabled.value || initialDolbyAtmos || preferences.getMegaBassEnabled()
 
     private val _state = MutableStateFlow(
         AudioLabState(
-            enabled = preferences.audioLabEnabled.value,
+            enabled = initialMasterEnabled,
             bassBoostStrength = preferences.bassBoost.value,
             virtualizerStrength = preferences.virtualizer.value,
             loudnessGainMb = preferences.loudnessMb.value,
             presetName = preferences.eqPreset.value,
+            dolbyAtmosEnabled = initialDolbyAtmos,
+            surroundWidth = preferences.getSurroundWidth(),
             hasAtmosDecoder = hasAtmosDecoder,
-            hasAndroidSpatializer = hasAndroidSpatializer
+            hasAndroidSpatializer = hasAndroidSpatializer,
+            megaBassEnabled = preferences.getMegaBassEnabled(),
+            megaBassMode = preferences.getMegaBassMode(),
+            megaBassLevel = preferences.getMegaBassLevel(),
+            cleanSubRumble = preferences.getCleanSubRumble()
         )
     )
     val state: StateFlow<AudioLabState> = _state.asStateFlow()
@@ -233,6 +249,15 @@ class AudioLabController(
         dspProcessor.audio8dSpeedHz = s.audio8dSpeedHz
         dspProcessor.audio8dDepth = s.audio8dDepth
         dspProcessor.normalizationEnabled = s.normalizationEnabled
+        // Software Binaural Surround engages for Dolby Atmos & Surround or Spatial Audio
+        dspProcessor.surroundEnabled = s.dolbyAtmosEnabled || s.spatialAudioEnabled
+        dspProcessor.surroundWidth = s.surroundWidth
+        // Mega Bass
+        dspProcessor.megaBassEnabled = s.megaBassEnabled
+        dspProcessor.megaBassLevel = s.megaBassLevel
+        dspProcessor.megaBassMode = s.megaBassMode
+        dspProcessor.cleanSubRumble = s.cleanSubRumble
+        dspProcessor.markBassDirty()
     }
 
     private fun emitPlaybackParams() {
@@ -389,8 +414,42 @@ class AudioLabController(
     }
 
     fun setDolbyAtmosEnabled(enabled: Boolean) {
+        preferences.setDolbyAtmos(enabled)
         _state.value = _state.value.copy(dolbyAtmosEnabled = enabled, enabled = if (enabled) true else _state.value.enabled)
         syncHardwareFx()
+    }
+
+    fun setSurroundWidth(width: Float) {
+        val w = width.coerceIn(0f, 1f)
+        preferences.setSurroundWidth(w)
+        _state.value = _state.value.copy(surroundWidth = w)
+        syncDspProcessor()
+    }
+
+    // Mega Bass controls
+    fun setMegaBassEnabled(enabled: Boolean) {
+        preferences.setMegaBassEnabled(enabled)
+        _state.value = _state.value.copy(megaBassEnabled = enabled, enabled = if (enabled) true else _state.value.enabled)
+        syncDspProcessor()
+    }
+
+    fun setMegaBassMode(mode: String) {
+        preferences.setMegaBassMode(mode)
+        _state.value = _state.value.copy(megaBassMode = mode)
+        syncDspProcessor()
+    }
+
+    fun setMegaBassLevel(level: Int) {
+        val clamped = level.coerceIn(0, 100)
+        preferences.setMegaBassLevel(clamped)
+        _state.value = _state.value.copy(megaBassLevel = clamped)
+        syncDspProcessor()
+    }
+
+    fun setCleanSubRumble(enabled: Boolean) {
+        preferences.setCleanSubRumble(enabled)
+        _state.value = _state.value.copy(cleanSubRumble = enabled)
+        syncDspProcessor()
     }
 
     // Playback Speed & Pitch
