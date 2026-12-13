@@ -224,7 +224,7 @@ fun AudioLabScreen(
             if (audioLab.sims3dEnabled) {
                 Spacer(modifier = Modifier.height(8.dp))
                 LabeledSlider(
-                    label = "Room depth",
+                    label = "Room Depth",
                     valueText = "${audioLab.sims3dDepth / 10}%",
                     value = audioLab.sims3dDepth.toFloat(),
                     range = 0f..1000f,
@@ -312,7 +312,7 @@ fun AudioLabScreen(
             }
             Spacer(modifier = Modifier.height(10.dp))
             LabeledSlider(
-                label = "Rotation speed",
+                label = "Rotation Speed",
                 valueText = "%.2f Hz (~%.1fs/round)".format(audioLab.audio8dSpeedHz, 1f / audioLab.audio8dSpeedHz.coerceAtLeast(0.05f)),
                 value = audioLab.audio8dSpeedHz,
                 range = 0.05f..0.80f,
@@ -320,7 +320,7 @@ fun AudioLabScreen(
                 onValueChange = controller::setAudio8dSpeed
             )
             LabeledSlider(
-                label = "Spatial depth",
+                label = "Spatial Depth",
                 valueText = "${(audioLab.audio8dDepth * 100).toInt()}%",
                 value = audioLab.audio8dDepth,
                 range = 0f..1f,
@@ -328,7 +328,7 @@ fun AudioLabScreen(
                 onValueChange = controller::setAudio8dDepth
             )
             LabeledSlider(
-                label = "Room reverb",
+                label = "Room Reverb",
                 valueText = "${audioLab.audio8dReverbPct}%",
                 value = audioLab.audio8dReverbPct.toFloat(),
                 range = 0f..100f,
@@ -346,7 +346,7 @@ fun AudioLabScreen(
                 DashSwitch(checked = audioLab.loudnessEnabled, onCheckedChange = controller::setLoudnessEnabled)
             }
             LabeledSlider(
-                label = "Loudness gain",
+                label = "Loudness Gain",
                 valueText = "+%.1f dB".format(audioLab.loudnessGainMb / 100f),
                 value = audioLab.loudnessGainMb.toFloat(),
                 range = 0f..1500f,
@@ -355,7 +355,7 @@ fun AudioLabScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Audio normalization", color = DashText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("Audio Normalization", color = DashText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 DashSwitch(checked = audioLab.normalizationEnabled, onCheckedChange = controller::setNormalizationEnabled)
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -381,7 +381,7 @@ fun AudioLabScreen(
         FxCard {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Spatial audio", color = DashText, fontWeight = FontWeight.SemiBold)
+                    Text("Spatial Audio", color = DashText, fontWeight = FontWeight.SemiBold)
                     Text("Widens stereo field for headphones", color = DashTextMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 DashSwitch(checked = audioLab.spatialAudioEnabled, onCheckedChange = controller::setSpatialAudioEnabled)
@@ -389,7 +389,7 @@ fun AudioLabScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Mono audio", color = DashText, fontWeight = FontWeight.SemiBold)
+                    Text("Mono Audio", color = DashText, fontWeight = FontWeight.SemiBold)
                     Text("Combines left and right channels", color = DashTextMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 DashSwitch(checked = audioLab.monoAudioEnabled, onCheckedChange = controller::setMonoAudioEnabled)
@@ -417,7 +417,7 @@ fun AudioLabScreen(
             }
             Spacer(modifier = Modifier.height(10.dp))
             LabeledSlider(
-                label = "Bass strength",
+                label = "Bass Strength",
                 valueText = "${audioLab.megaBassLevel}%",
                 value = audioLab.megaBassLevel.toFloat(),
                 range = 0f..100f,
@@ -425,7 +425,7 @@ fun AudioLabScreen(
                 onValueChange = { controller.setMegaBassLevel(it.toInt()) }
             )
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Clean sub-rumble (28 Hz cut)", color = DashTextMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text("Clean Sub-Rumble (28 Hz Cut)", color = DashTextMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 DashSwitch(checked = audioLab.cleanSubRumble, onCheckedChange = controller::setCleanSubRumble)
             }
         }
@@ -436,12 +436,12 @@ fun AudioLabScreen(
             Spacer(modifier = Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Dolby Atmos & surround", color = DashText, fontWeight = FontWeight.SemiBold)
+                    Text("Dolby Atmos & Surround", color = DashText, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (audioLab.hasAtmosDecoder || audioLab.hasAndroidSpatializer) {
-                            "Auto-enabled for this device • Hardware + Surround"
+                            "Built-in Atmos / Spatializer detected • Default OFF"
                         } else {
-                            "Software Binaural Surround active on unsupported phones"
+                            "Turning ON enables Software Binaural Surround DSP"
                         },
                         color = DashTextMuted,
                         style = MaterialTheme.typography.bodySmall
@@ -451,7 +451,7 @@ fun AudioLabScreen(
             }
             Spacer(modifier = Modifier.height(10.dp))
             LabeledSlider(
-                label = "Surround width",
+                label = "Surround Width",
                 valueText = "${(audioLab.surroundWidth * 100).toInt()}%",
                 value = audioLab.surroundWidth,
                 range = 0f..1f,
@@ -463,7 +463,7 @@ fun AudioLabScreen(
                 Column {
                     Text("ATMOS DECODER", color = DashTextMuted, fontSize = 11.sp)
                     Text(
-                        if (audioLab.hasAtmosDecoder) "Yes (Default ON)" else "Software Fallback",
+                        if (audioLab.hasAtmosDecoder) "Yes" else "Software Fallback",
                         color = if (audioLab.hasAtmosDecoder) DashAccent else DashTextMuted,
                         fontWeight = FontWeight.Medium
                     )
@@ -483,7 +483,7 @@ fun AudioLabScreen(
         FxCard {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Playback speed", color = DashText, fontWeight = FontWeight.SemiBold)
+                    Text("Playback Speed", color = DashText, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (audioLab.preservePitch) "Pitch stays where it is" else "Pitch follows speed",
                         color = DashTextMuted,
@@ -500,7 +500,7 @@ fun AudioLabScreen(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Normal", "Slowed", "Slowed + reverb").forEach { mode ->
+                listOf("Normal", "Slowed", "Slowed + Reverb").forEach { mode ->
                     DashChip(
                         label = mode,
                         selected = audioLab.speedPreset == mode,
@@ -518,7 +518,7 @@ fun AudioLabScreen(
                 onValueChange = controller::setPlaybackSpeed
             )
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Preserve pitch", color = DashText, modifier = Modifier.weight(1f))
+                Text("Preserve Pitch", color = DashText, modifier = Modifier.weight(1f))
                 DashSwitch(checked = audioLab.preservePitch, onCheckedChange = controller::setPreservePitch)
             }
             LabeledSlider(
@@ -542,7 +542,7 @@ fun AudioLabScreen(
         FxCard {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Exponential volume", color = DashText, fontWeight = FontWeight.SemiBold)
+                    Text("Exponential Volume", color = DashText, fontWeight = FontWeight.SemiBold)
                     Text("Smoother perceptual volume curve", color = DashTextMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 DashSwitch(checked = audioLab.exponentialVolume, onCheckedChange = controller::setExponentialVolume)
@@ -571,11 +571,11 @@ fun AudioLabScreen(
             CrossfadeCurveGraphic(active = audioLab.enableFade)
             Spacer(modifier = Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Enable fade", color = DashText, modifier = Modifier.weight(1f))
+                Text("Enable Fade", color = DashText, modifier = Modifier.weight(1f))
                 DashSwitch(checked = audioLab.enableFade, onCheckedChange = controller::setEnableFade)
             }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Blend skips", color = DashText, modifier = Modifier.weight(1f))
+                Text("Blend Skips", color = DashText, modifier = Modifier.weight(1f))
                 DashSwitch(checked = audioLab.blendSkips, onCheckedChange = controller::setBlendSkips)
             }
             LabeledSlider(

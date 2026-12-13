@@ -341,7 +341,7 @@ fun MochyOfflineScreen(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Playlist name") },
+                    label = { Text("Playlist Name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -466,7 +466,7 @@ fun MochyOfflineScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Fetch all music files", color = MochyText, fontWeight = FontWeight.Medium)
+                                Text("Fetch All Music Files", color = MochyText, fontWeight = FontWeight.Medium)
                                 Text(
                                     if (state.scanAllMusic) "Scanning entire phone storage"
                                     else "Scanning only selected custom folders",
@@ -617,7 +617,7 @@ fun MochyOfflineScreen(
                         OutlinedTextField(
                             value = state.githubToken,
                             onValueChange = onGithubTokenChange,
-                            label = { Text("GitHub token (optional for private repo)") },
+                            label = { Text("GitHub Token (Optional for Private Repo)") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -634,7 +634,7 @@ fun MochyOfflineScreen(
                     }
 
                     Text(
-                        "Dash Player v1.3.0 • com.dash.music • Android 6.0+",
+                        "Dash Player v1.3.1 • com.dash.music • Android 6.0+",
                         color = MochyTextMuted,
                         style = MaterialTheme.typography.labelSmall
                     )

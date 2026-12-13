@@ -41,12 +41,8 @@ class AudioLabController(
     private val hasAndroidSpatializer: Boolean = detectSpatializer(context)
     private val deviceSupportsSurround: Boolean = hasAtmosDecoder || hasAndroidSpatializer
 
-    // Default Dolby Atmos & Surround ON if the phone actually supports Atmos or Android Spatializer!
-    private val initialDolbyAtmos: Boolean = if (preferences.hasSavedDolbyAtmos()) {
-        preferences.getDolbyAtmos(deviceSupportsSurround)
-    } else {
-        deviceSupportsSurround
-    }
+    // Default Dolby Atmos & Surround OFF on all devices; when toggled ON, unsupported phones run Software Binaural Surround
+    private val initialDolbyAtmos: Boolean = preferences.getDolbyAtmos(false)
     private val initialMasterEnabled: Boolean =
         preferences.audioLabEnabled.value || initialDolbyAtmos || preferences.getMegaBassEnabled()
 
@@ -458,7 +454,7 @@ class AudioLabController(
             "Slowed" -> {
                 _state.value = _state.value.copy(speedPreset = preset, playbackSpeed = 0.85f, preservePitch = false, pitchSemitones = 0)
             }
-            "Slowed + reverb" -> {
+            "Slowed + Reverb" -> {
                 _state.value = _state.value.copy(
                     speedPreset = preset,
                     playbackSpeed = 0.82f,
