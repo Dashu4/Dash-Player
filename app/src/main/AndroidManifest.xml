@@ -19,6 +19,9 @@
     <!-- Audio Lab / EQ control & USB DAC audio routing -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
+    <!-- In-app update installer from GitHub Releases -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Optional USB host feature so devices without OTG/DAC still install -->
     <uses-feature
         android:name="android.hardware.usb.host"
@@ -69,6 +72,17 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
+
+        <!-- FileProvider for handing downloaded update APKs to the Android package installer -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- Auto-detect USB OTG / removable storage attach & eject events -->
         <receiver

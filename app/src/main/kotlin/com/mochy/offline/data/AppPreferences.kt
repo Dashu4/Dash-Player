@@ -35,6 +35,37 @@ class AppPreferences(context: Context) {
     private val _otgTreeUris = MutableStateFlow(prefs.getStringSet(KEY_OTG_URIS, emptySet())?.toSet() ?: emptySet())
     val otgTreeUris: StateFlow<Set<String>> = _otgTreeUris.asStateFlow()
 
+    private val _scanAllMusic = MutableStateFlow(prefs.getBoolean(KEY_SCAN_ALL_MUSIC, true))
+    val scanAllMusic: StateFlow<Boolean> = _scanAllMusic.asStateFlow()
+
+    private val _customMusicFolders = MutableStateFlow(prefs.getStringSet(KEY_CUSTOM_FOLDERS, emptySet())?.toSet() ?: emptySet())
+    val customMusicFolders: StateFlow<Set<String>> = _customMusicFolders.asStateFlow()
+
+    private val _githubToken = MutableStateFlow(prefs.getString(KEY_GITHUB_TOKEN, "") ?: "")
+    val githubToken: StateFlow<String> = _githubToken.asStateFlow()
+
+    fun setScanAllMusic(all: Boolean) {
+        prefs.edit().putBoolean(KEY_SCAN_ALL_MUSIC, all).apply()
+        _scanAllMusic.value = all
+    }
+
+    fun addCustomMusicFolder(uriString: String) {
+        val updated = (_customMusicFolders.value + uriString)
+        prefs.edit().putStringSet(KEY_CUSTOM_FOLDERS, updated).apply()
+        _customMusicFolders.value = updated
+    }
+
+    fun removeCustomMusicFolder(uriString: String) {
+        val updated = (_customMusicFolders.value - uriString)
+        prefs.edit().putStringSet(KEY_CUSTOM_FOLDERS, updated).apply()
+        _customMusicFolders.value = updated
+    }
+
+    fun setGithubToken(token: String) {
+        prefs.edit().putString(KEY_GITHUB_TOKEN, token.trim()).apply()
+        _githubToken.value = token.trim()
+    }
+
     private val _playlists = MutableStateFlow(loadPlaylistsFromPrefs())
     val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
 
@@ -181,6 +212,9 @@ class AppPreferences(context: Context) {
         private const val KEY_EQ_PRESET = "eq_preset"
         private const val KEY_EQ_BAND_PREFIX = "eq_band_"
         private const val KEY_OTG_URIS = "otg_tree_uris"
+        private const val KEY_SCAN_ALL_MUSIC = "scan_all_music"
+        private const val KEY_CUSTOM_FOLDERS = "custom_music_folders"
+        private const val KEY_GITHUB_TOKEN = "github_token"
         private const val KEY_PLAYLISTS = "playlists_json"
     }
 }

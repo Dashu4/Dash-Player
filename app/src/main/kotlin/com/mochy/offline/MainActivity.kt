@@ -33,6 +33,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val customMusicFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.addCustomMusicFolder(uri)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -46,6 +54,11 @@ class MainActivity : ComponentActivity() {
                     state = state,
                     onPickOtgFolder = { otgFolderLauncher.launch(null) },
                     onRemoveOtgFolder = viewModel::removeOtgFolder,
+                    onSetScanAllMusic = viewModel::setScanAllMusic,
+                    onPickCustomMusicFolder = { customMusicFolderLauncher.launch(null) },
+                    onRemoveCustomMusicFolder = viewModel::removeCustomMusicFolder,
+                    onGithubTokenChange = viewModel::setGithubToken,
+                    onCheckUpdate = viewModel::checkAndUpdateApp,
                     onRescan = viewModel::refreshLibrary,
                     onPlaySong = viewModel::playSong,
                     onPlayPause = viewModel::togglePlayPause,

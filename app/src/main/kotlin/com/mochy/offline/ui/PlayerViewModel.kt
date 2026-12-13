@@ -22,6 +22,8 @@ import com.mochy.offline.data.Song
 import com.mochy.offline.debug.DebugLogger
 import com.mochy.offline.service.OfflineMusicService
 import com.mochy.offline.service.OfflineMusicService.Companion.toMediaItem
+import com.mochy.offline.updater.GitHubUpdater
+import com.mochy.offline.updater.UpdateStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +36,11 @@ data class MainUiState(
     val localSongs: List<Song> = emptyList(),
     val otgSongs: List<Song> = emptyList(),
     val otgFolders: List<OtgFolder> = emptyList(),
+    val scanAllMusic: Boolean = true,
+    val customFolders: List<OtgFolder> = emptyList(),
     val detectedVolumes: List<String> = emptyList(),
+    val githubToken: String = "",
+    val updateStatus: UpdateStatus = UpdateStatus.Idle,
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
@@ -62,7 +68,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             onlineLyricsEnabled = app.preferences.onlineLyricsEnabled.value,
             audioLab = app.audioLabController.state.value,
             connectedDac = app.dacManager.connectedDac.value,
-            playlists = app.preferences.playlists.value
+            playlists = app.preferences.playlists.value,
+            scanAllMusic = app.preferences.scanAllMusic.value,
+            githubToken = app.preferences.githubToken.value
         )
     )
     val state: StateFlow<MainUiState> = _state.asStateFlow()
@@ -196,7 +204,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshLibrary() {
         viewModelScope.launch {
             _state.update { it.copy(isScanning = true) }
-            val local = app.mediaStoreRepository.loadLocalSongs()
+            val scanAll = app.preferences.scanAllMusic.value
+            val customFolders = mutableListOf<OtgFolder>()
+            val local = if (scanAll) {
+                app.mediaStoreRepository.loadLocalSongs()
+            } else {
+                val customSongs = mutableListOf<Song>()
+                for (treeUri in app.preferences.customMusicFolders.value) {
+                    val (folder, songs) = app.otgStorageManager.scanOtgFolder(treeUri)
+                    customFolders.add(folder)
+                    customSongs.addAll(songs.map { it.copy(isOtg = false) })
+                }
+                customSongs
+            }
             val detected = app.otgStorageManager.detectRemovableVolumes()
             val folders = mutableListOf<OtgFolder>()
             val otgSongs = mutableListOf<Song>()
@@ -235,6 +255,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     localSongs = local,
                     otgSongs = otgSongs,
                     otgFolders = folders,
+                    scanAllMusic = scanAll,
+                    customFolders = customFolders,
                     detectedVolumes = detected,
                     albums = albums,
                     artists = artists,
@@ -290,6 +312,46 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun removeOtgFolder(treeUriString: String) {
         app.preferences.removeOtgTreeUri(treeUriString)
         refreshLibrary()
+    }
+
+    fun setScanAllMusic(scanAll: Boolean) {
+        app.preferences.setScanAllMusic(scanAll)
+        refreshLibrary()
+    }
+
+    fun addCustomMusicFolder(treeUri: Uri) {
+        try {
+            app.contentResolver.takePersistableUriPermission(
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+        }
+        app.preferences.addCustomMusicFolder(treeUri.toString())
+        app.preferences.setScanAllMusic(false)
+        refreshLibrary()
+    }
+
+    fun removeCustomMusicFolder(treeUriString: String) {
+        app.preferences.removeCustomMusicFolder(treeUriString)
+        refreshLibrary()
+    }
+
+    fun setGithubToken(token: String) {
+        app.preferences.setGithubToken(token)
+        _state.update { it.copy(githubToken = token.trim()) }
+    }
+
+    fun checkAndUpdateApp() {
+        viewModelScope.launch {
+            GitHubUpdater.checkAndDownloadLatest(
+                context = app,
+                githubToken = _state.value.githubToken,
+                onStatus = { status ->
+                    _state.update { it.copy(updateStatus = status) }
+                }
+            )
+        }
     }
 
     fun playSong(song: Song, queue: List<Song>) {

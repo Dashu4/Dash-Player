@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -76,6 +77,7 @@ import coil.compose.AsyncImage
 import com.mochy.offline.audiolab.AudioLabController
 import com.mochy.offline.data.Playlist
 import com.mochy.offline.data.Song
+import com.mochy.offline.updater.UpdateStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +85,11 @@ fun MochyOfflineScreen(
     state: MainUiState,
     onPickOtgFolder: () -> Unit,
     onRemoveOtgFolder: (String) -> Unit,
+    onSetScanAllMusic: (Boolean) -> Unit,
+    onPickCustomMusicFolder: () -> Unit,
+    onRemoveCustomMusicFolder: (String) -> Unit,
+    onGithubTokenChange: (String) -> Unit,
+    onCheckUpdate: () -> Unit,
     onRescan: () -> Unit,
     onPlaySong: (Song, List<Song>) -> Unit,
     onPlayPause: () -> Unit,
@@ -450,6 +457,60 @@ fun MochyOfflineScreen(
 
                     HorizontalDivider(color = MochySurfaceHigh)
 
+                    // Music Source: Fetch All vs Custom Folders
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Music Folders", color = MochyAccent, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Fetch all music files", color = MochyText, fontWeight = FontWeight.Medium)
+                                Text(
+                                    if (state.scanAllMusic) "Scanning entire phone storage"
+                                    else "Scanning only selected custom folders",
+                                    color = MochyTextMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(checked = state.scanAllMusic, onCheckedChange = onSetScanAllMusic)
+                        }
+                        if (!state.scanAllMusic) {
+                            Button(
+                                onClick = onPickCustomMusicFolder,
+                                colors = ButtonDefaults.buttonColors(containerColor = MochyAccent, contentColor = MochyBg)
+                            ) {
+                                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Add Music Folder")
+                            }
+                            state.customFolders.forEach { folder ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MochySurfaceHigh)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = MochyAccent, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(folder.displayName, color = MochyText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                        Text("${folder.songCount} tracks", color = MochyTextMuted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    IconButton(onClick = { onRemoveCustomMusicFolder(folder.treeUri) }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Remove", tint = MochyTextMuted, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MochySurfaceHigh)
+
                     // USB OTG section (moved here from bottom bar)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("USB OTG & External Drives", color = MochyAccent, fontWeight = FontWeight.SemiBold)
@@ -516,6 +577,52 @@ fun MochyOfflineScreen(
                         }
                     }
 
+                    // App Update from GitHub Releases
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Updates (GitHub)", color = MochyAccent, fontWeight = FontWeight.SemiBold)
+                        Button(
+                            onClick = onCheckUpdate,
+                            enabled = state.updateStatus !is UpdateStatus.Checking && state.updateStatus !is UpdateStatus.Downloading,
+                            colors = ButtonDefaults.buttonColors(containerColor = MochyAccent, contentColor = MochyBg),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                when (val st = state.updateStatus) {
+                                    UpdateStatus.Checking -> "Checking GitHub..."
+                                    is UpdateStatus.Downloading -> "Downloading v${st.version} (${st.percent}%)..."
+                                    is UpdateStatus.Installing -> "Launching installer..."
+                                    else -> "Check & Update from GitHub"
+                                }
+                            )
+                        }
+                        when (val st = state.updateStatus) {
+                            is UpdateStatus.Downloading -> {
+                                LinearProgressIndicator(
+                                    progress = { st.percent / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = MochyAccent,
+                                    trackColor = MochySurfaceHigh
+                                )
+                            }
+                            is UpdateStatus.UpToDate -> {
+                                Text("You're on the latest version (v${st.currentVersion}).", color = MochyAccent, style = MaterialTheme.typography.bodySmall)
+                            }
+                            is UpdateStatus.Error -> {
+                                Text(st.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                            else -> {}
+                        }
+                        OutlinedTextField(
+                            value = state.githubToken,
+                            onValueChange = onGithubTokenChange,
+                            label = { Text("GitHub token (optional for private repo)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
                     // Send Debug Report button
                     OutlinedButton(
                         onClick = onSendDebugReport,
@@ -527,7 +634,7 @@ fun MochyOfflineScreen(
                     }
 
                     Text(
-                        "Dash Player v1.1.0 • com.dash.music • Android 6.0+",
+                        "Dash Player v1.2.0 • com.dash.music • Android 6.0+",
                         color = MochyTextMuted,
                         style = MaterialTheme.typography.labelSmall
                     )
