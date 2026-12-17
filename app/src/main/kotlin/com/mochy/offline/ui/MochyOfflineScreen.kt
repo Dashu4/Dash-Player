@@ -89,6 +89,7 @@ fun MochyOfflineScreen(
     onPickOtgFolder: () -> Unit,
     onRemoveOtgFolder: (String) -> Unit,
     onSetScanAllMusic: (Boolean) -> Unit,
+    onSetIncludeMp4Audio: (Boolean) -> Unit,
     onPickCustomMusicFolder: () -> Unit,
     onRemoveCustomMusicFolder: (String) -> Unit,
     onGithubTokenChange: (String) -> Unit,
@@ -480,6 +481,22 @@ fun MochyOfflineScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Switch(checked = state.scanAllMusic, onCheckedChange = onSetScanAllMusic)
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Include MP4 Video Files (Audio Only)", color = MochyText, fontWeight = FontWeight.Medium)
+                                Text(
+                                    "Plays only the audio stream from .mp4 files.",
+                                    color = MochyTextMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(checked = state.includeMp4Audio, onCheckedChange = onSetIncludeMp4Audio)
+                        }
                         if (!state.scanAllMusic) {
                             Button(
                                 onClick = onPickCustomMusicFolder,
@@ -637,7 +654,7 @@ fun MochyOfflineScreen(
                     }
 
                     Text(
-                        "Dash Player v1.4.0 • com.dash.music • Android 6.0+",
+                        "Dash Player v1.5.0 • com.dash.music • Android 6.0+",
                         color = MochyTextMuted,
                         style = MaterialTheme.typography.labelSmall
                     )

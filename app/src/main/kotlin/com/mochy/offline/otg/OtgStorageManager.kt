@@ -49,7 +49,7 @@ class OtgStorageManager(private val context: Context) {
     }
 
     /** Recursively scans a user-picked SAF OTG/USB folder for audio files. */
-    suspend fun scanOtgFolder(treeUriString: String): Pair<OtgFolder, List<Song>> = withContext(Dispatchers.IO) {
+    suspend fun scanOtgFolder(treeUriString: String, includeMp4: Boolean = false): Pair<OtgFolder, List<Song>> = withContext(Dispatchers.IO) {
         val treeUri = Uri.parse(treeUriString)
         val root = DocumentFile.fromTreeUri(context, treeUri)
         val displayName = getFolderDisplayName(treeUri)
@@ -58,7 +58,7 @@ class OtgStorageManager(private val context: Context) {
         }
 
         val audioFiles = ArrayList<DocumentFile>()
-        collectAudioFiles(root, audioFiles, depth = 0, maxDepth = 5)
+        collectAudioFiles(root, audioFiles, depth = 0, maxDepth = 5, includeMp4 = includeMp4)
 
         val retriever = MediaMetadataRetriever()
         val songs = ArrayList<Song>(audioFiles.size)
@@ -139,7 +139,8 @@ class OtgStorageManager(private val context: Context) {
         dir: DocumentFile,
         out: MutableList<DocumentFile>,
         depth: Int,
-        maxDepth: Int
+        maxDepth: Int,
+        includeMp4: Boolean
     ) {
         if (depth > maxDepth) return
         val children = try {
@@ -151,8 +152,8 @@ class OtgStorageManager(private val context: Context) {
             val name = child.name ?: continue
             if (name.startsWith(".")) continue
             if (child.isDirectory) {
-                collectAudioFiles(child, out, depth + 1, maxDepth)
-            } else if (child.isFile && isSupportedAudio(name)) {
+                collectAudioFiles(child, out, depth + 1, maxDepth, includeMp4)
+            } else if (child.isFile && isSupportedAudio(name, includeMp4)) {
                 out.add(child)
             }
         }
@@ -182,14 +183,15 @@ class OtgStorageManager(private val context: Context) {
         return null
     }
 
-    private fun isSupportedAudio(fileName: String): Boolean {
+    private fun isSupportedAudio(fileName: String, includeMp4: Boolean): Boolean {
         val ext = File(fileName).extension.lowercase()
+        if (ext == "mp4") return includeMp4
         return ext in SUPPORTED_EXTENSIONS
     }
 
     companion object {
         private val SUPPORTED_EXTENSIONS = setOf(
-            "mp3", "flac", "m4a", "mp4", "aac", "ogg", "opus", "wav", "wma", "alac", "aiff", "aif"
+            "mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "alac", "aiff", "aif"
         )
     }
 }

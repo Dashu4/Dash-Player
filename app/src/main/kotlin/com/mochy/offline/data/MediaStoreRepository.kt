@@ -10,10 +10,12 @@ import kotlinx.coroutines.withContext
 
 class MediaStoreRepository(private val context: Context) {
 
-    suspend fun loadLocalSongs(): List<Song> = withContext(Dispatchers.IO) {
+    suspend fun loadLocalSongs(includeMp4: Boolean = false): List<Song> = withContext(Dispatchers.IO) {
         val songs = ArrayList<Song>(256)
         songs.addAll(queryAudioCollection())
-        songs.addAll(queryMp4VideoAudioOnly())
+        if (includeMp4) {
+            songs.addAll(queryMp4VideoAudioOnly())
+        }
         songs.sortBy { it.title.lowercase() }
         songs
     }

@@ -111,10 +111,11 @@ class OfflineMusicService : MediaLibraryService() {
     private fun refreshCatalog() {
         val app = application as MochyOfflineApp
         serviceScope.launch(Dispatchers.IO) {
-            val local = app.mediaStoreRepository.loadLocalSongs()
+            val includeMp4 = app.preferences.includeMp4Audio.value
+            val local = app.mediaStoreRepository.loadLocalSongs(includeMp4)
             val otgSongs = mutableListOf<Song>()
             for (treeUri in app.preferences.otgTreeUris.value) {
-                otgSongs.addAll(app.otgStorageManager.scanOtgFolder(treeUri).second)
+                otgSongs.addAll(app.otgStorageManager.scanOtgFolder(treeUri, includeMp4).second)
             }
             cachedSongs = local + otgSongs
         }
@@ -168,9 +169,10 @@ class OfflineMusicService : MediaLibraryService() {
             serviceScope.future(Dispatchers.IO) {
                 if (cachedSongs.isEmpty()) {
                     val app = application as MochyOfflineApp
-                    val local = app.mediaStoreRepository.loadLocalSongs()
+                    val includeMp4 = app.preferences.includeMp4Audio.value
+                    val local = app.mediaStoreRepository.loadLocalSongs(includeMp4)
                     val otgSongs = app.preferences.otgTreeUris.value.flatMap {
-                        app.otgStorageManager.scanOtgFolder(it).second
+                        app.otgStorageManager.scanOtgFolder(it, includeMp4).second
                     }
                     cachedSongs = local + otgSongs
                 }

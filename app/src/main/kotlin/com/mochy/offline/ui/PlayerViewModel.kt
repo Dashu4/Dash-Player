@@ -37,6 +37,7 @@ data class MainUiState(
     val otgSongs: List<Song> = emptyList(),
     val otgFolders: List<OtgFolder> = emptyList(),
     val scanAllMusic: Boolean = true,
+    val includeMp4Audio: Boolean = false,
     val customFolders: List<OtgFolder> = emptyList(),
     val detectedVolumes: List<String> = emptyList(),
     val githubToken: String = "",
@@ -72,6 +73,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             connectedDac = app.dacManager.connectedDac.value,
             playlists = app.preferences.playlists.value,
             scanAllMusic = app.preferences.scanAllMusic.value,
+            includeMp4Audio = app.preferences.includeMp4Audio.value,
             githubToken = app.preferences.githubToken.value
         )
     )
@@ -236,13 +238,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _state.update { it.copy(isScanning = true) }
             val scanAll = app.preferences.scanAllMusic.value
+            val includeMp4 = app.preferences.includeMp4Audio.value
             val customFolders = mutableListOf<OtgFolder>()
             val local = if (scanAll) {
-                app.mediaStoreRepository.loadLocalSongs()
+                app.mediaStoreRepository.loadLocalSongs(includeMp4)
             } else {
                 val customSongs = mutableListOf<Song>()
                 for (treeUri in app.preferences.customMusicFolders.value) {
-                    val (folder, songs) = app.otgStorageManager.scanOtgFolder(treeUri)
+                    val (folder, songs) = app.otgStorageManager.scanOtgFolder(treeUri, includeMp4)
                     customFolders.add(folder)
                     customSongs.addAll(songs.map { it.copy(isOtg = false) })
                 }
@@ -253,7 +256,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val otgSongs = mutableListOf<Song>()
 
             for (treeUri in app.preferences.otgTreeUris.value) {
-                val (folder, songs) = app.otgStorageManager.scanOtgFolder(treeUri)
+                val (folder, songs) = app.otgStorageManager.scanOtgFolder(treeUri, includeMp4)
                 folders.add(folder)
                 otgSongs.addAll(songs)
             }
@@ -347,6 +350,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setScanAllMusic(scanAll: Boolean) {
         app.preferences.setScanAllMusic(scanAll)
+        refreshLibrary()
+    }
+
+    fun setIncludeMp4Audio(enabled: Boolean) {
+        app.preferences.setIncludeMp4Audio(enabled)
+        _state.update { it.copy(includeMp4Audio = enabled) }
         refreshLibrary()
     }
 

@@ -69,6 +69,9 @@ class AppPreferences(context: Context) {
     private val _scanAllMusic = MutableStateFlow(prefs.getBoolean(KEY_SCAN_ALL_MUSIC, true))
     val scanAllMusic: StateFlow<Boolean> = _scanAllMusic.asStateFlow()
 
+    private val _includeMp4Audio = MutableStateFlow(prefs.getBoolean(KEY_INCLUDE_MP4_AUDIO, false))
+    val includeMp4Audio: StateFlow<Boolean> = _includeMp4Audio.asStateFlow()
+
     private val _customMusicFolders = MutableStateFlow(prefs.getStringSet(KEY_CUSTOM_FOLDERS, emptySet())?.toSet() ?: emptySet())
     val customMusicFolders: StateFlow<Set<String>> = _customMusicFolders.asStateFlow()
 
@@ -78,6 +81,11 @@ class AppPreferences(context: Context) {
     fun setScanAllMusic(all: Boolean) {
         prefs.edit().putBoolean(KEY_SCAN_ALL_MUSIC, all).apply()
         _scanAllMusic.value = all
+    }
+
+    fun setIncludeMp4Audio(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_INCLUDE_MP4_AUDIO, enabled).apply()
+        _includeMp4Audio.value = enabled
     }
 
     fun addCustomMusicFolder(uriString: String) {
@@ -250,6 +258,7 @@ class AppPreferences(context: Context) {
         private const val KEY_CLEAN_SUB_RUMBLE = "clean_sub_rumble"
         private const val KEY_OTG_URIS = "otg_tree_uris"
         private const val KEY_SCAN_ALL_MUSIC = "scan_all_music"
+        private const val KEY_INCLUDE_MP4_AUDIO = "include_mp4_audio"
         private const val KEY_CUSTOM_FOLDERS = "custom_music_folders"
         private const val KEY_GITHUB_TOKEN = "github_token"
         private const val KEY_PLAYLISTS = "playlists_json"

@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
                     onPickOtgFolder = { otgFolderLauncher.launch(null) },
                     onRemoveOtgFolder = viewModel::removeOtgFolder,
                     onSetScanAllMusic = viewModel::setScanAllMusic,
+                    onSetIncludeMp4Audio = viewModel::setIncludeMp4Audio,
                     onPickCustomMusicFolder = { customMusicFolderLauncher.launch(null) },
                     onRemoveCustomMusicFolder = viewModel::removeCustomMusicFolder,
                     onGithubTokenChange = viewModel::setGithubToken,
