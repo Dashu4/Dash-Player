@@ -71,6 +71,8 @@ class OtgStorageManager(private val context: Context) {
                 var artist = "USB OTG"
                 var album = displayName
                 var durationMs = 0L
+                var bitrateKbps = 0
+                val fileType = file.name?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.length in 2..5 } ?: "AUDIO"
 
                 try {
                     retriever.setDataSource(context, fileUri)
@@ -82,6 +84,8 @@ class OtgStorageManager(private val context: Context) {
                         ?.takeIf { it.isNotBlank() }?.let { album = it }
                     retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                         ?.toLongOrNull()?.let { durationMs = it }
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)
+                        ?.toIntOrNull()?.let { if (it > 0) bitrateKbps = it / 1000 }
                 } catch (_: Exception) {
                     // Fallback to filename when a codec/header isn't supported by MediaMetadataRetriever
                 }
@@ -99,7 +103,9 @@ class OtgStorageManager(private val context: Context) {
                         artworkUri = null,
                         filePath = file.name,
                         isOtg = true,
-                        otgTreeUri = treeUriString
+                        otgTreeUri = treeUriString,
+                        fileType = fileType,
+                        bitrateKbps = bitrateKbps
                     )
                 )
             }
@@ -183,7 +189,7 @@ class OtgStorageManager(private val context: Context) {
 
     companion object {
         private val SUPPORTED_EXTENSIONS = setOf(
-            "mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "alac", "aiff", "aif"
+            "mp3", "flac", "m4a", "mp4", "aac", "ogg", "opus", "wav", "wma", "alac", "aiff", "aif"
         )
     }
 }

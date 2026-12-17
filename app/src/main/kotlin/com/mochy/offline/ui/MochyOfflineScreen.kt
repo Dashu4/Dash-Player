@@ -1,5 +1,6 @@
 package com.mochy.offline.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,10 +71,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.mochy.offline.R
 import com.mochy.offline.audiolab.AudioLabController
 import com.mochy.offline.data.Playlist
 import com.mochy.offline.data.Song
@@ -634,7 +637,7 @@ fun MochyOfflineScreen(
                     }
 
                     Text(
-                        "Dash Player v1.3.1 • com.dash.music • Android 6.0+",
+                        "Dash Player v1.4.0 • com.dash.music • Android 6.0+",
                         color = MochyTextMuted,
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -898,12 +901,22 @@ private fun ArtworkThumb(artworkUri: android.net.Uri?, isOtg: Boolean = false) {
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            Icon(
-                imageVector = if (isOtg) Icons.Rounded.Usb else Icons.Rounded.MusicNote,
-                contentDescription = null,
-                tint = MochyAccent,
-                modifier = Modifier.size(22.dp)
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher),
+                contentDescription = "Dash Player Icon",
+                modifier = Modifier.fillMaxSize()
             )
+            if (isOtg) {
+                Icon(
+                    imageVector = Icons.Rounded.Usb,
+                    contentDescription = null,
+                    tint = MochyText,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(3.dp)
+                        .size(13.dp)
+                )
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -46,6 +47,11 @@ class DashDspProcessor : BaseAudioProcessor() {
     @Volatile var megaBassMode: String = "Deep"  // Punch, Deep, Extreme
     @Volatile var cleanSubRumble: Boolean = true
     @Volatile private var bassCoeffsDirty: Boolean = true
+
+    // Real-time 24-bar visualizer levels (0f..1f) computed from live PCM16 audio
+    val visualizerBars = FloatArray(24) { 0.08f }
+    private val vizBins = FloatArray(24)
+    private var vizSampleCounter = 0
 
     private var phase: Double = 0.0
     private var sampleRate: Int = 44100
@@ -126,6 +132,31 @@ class DashDspProcessor : BaseAudioProcessor() {
             megaBassEnabled || surroundEnabled || monoEnabled ||
                 soundMixerEnabled || audio8dEnabled || normalizationEnabled
             )
+
+        // Always sample live PCM16 for the music visualizer even when DSP effects are off
+        if (channelCount == 2 && remaining >= 4) {
+            val dup = inputBuffer.asReadOnlyBuffer().order(inputBuffer.order())
+            var binIdx = 0
+            var step = 0
+            while (dup.remaining() >= 4) {
+                val l = dup.short.toFloat()
+                val r = dup.short.toFloat()
+                if (step % 16 == 0) {
+                    val mag = ((abs(l) + abs(r)) * 0.5f) / 32768f
+                    val shaped = (mag * 3.2f).coerceIn(0.05f, 1.0f)
+                    vizBins[binIdx] = vizBins[binIdx] * 0.55f + shaped * 0.45f
+                    binIdx = (binIdx + 1) % 24
+                }
+                step++
+            }
+            vizSampleCounter++
+            if (vizSampleCounter >= 1) {
+                vizSampleCounter = 0
+                for (i in 0 until 24) {
+                    visualizerBars[i] = visualizerBars[i] * 0.45f + vizBins[i] * 0.55f
+                }
+            }
+        }
 
         if (!anyActive || channelCount != 2) {
             outputBuffer.put(inputBuffer)

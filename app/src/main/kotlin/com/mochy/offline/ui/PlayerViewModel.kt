@@ -47,6 +47,8 @@ data class MainUiState(
     val searchQuery: String = "",
     val isScanning: Boolean = false,
     val currentSong: Song? = null,
+    val liveBitrateKbps: Int = 0,
+    val visualizerBars: List<Float> = List(24) { 0.08f },
     val isPlaying: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
@@ -85,9 +87,29 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val all = _state.value.localSongs + _state.value.otgSongs
             val song = all.firstOrNull { it.id == mediaItem?.mediaId }
-            _state.update { it.copy(currentSong = song, currentLyrics = null) }
+            _state.update {
+                it.copy(
+                    currentSong = song,
+                    liveBitrateKbps = song?.bitrateKbps ?: 0,
+                    currentLyrics = null
+                )
+            }
             if (song != null && _state.value.lyricsEnabled) {
                 loadLyricsFor(song)
+            }
+        }
+
+        override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+            for (group in tracks.groups) {
+                if (group.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && group.isSelected) {
+                    for (i in 0 until group.length) {
+                        val fmt = group.getTrackFormat(i)
+                        if (fmt.bitrate > 0) {
+                            _state.update { it.copy(liveBitrateKbps = fmt.bitrate / 1000) }
+                            return
+                        }
+                    }
+                }
             }
         }
 
@@ -186,17 +208,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun startPositionTicker() {
         viewModelScope.launch {
+            var tick = 0
             while (true) {
                 val ctrl = controller
                 if (ctrl != null && ctrl.isPlaying) {
+                    val bars = app.audioLabController.dspProcessor.visualizerBars.toList()
+                    tick++
                     _state.update {
                         it.copy(
-                            positionMs = ctrl.currentPosition.coerceAtLeast(0L),
-                            durationMs = ctrl.duration.coerceAtLeast(0L)
+                            visualizerBars = bars,
+                            positionMs = if (tick % 8 == 0) ctrl.currentPosition.coerceAtLeast(0L) else it.positionMs,
+                            durationMs = if (tick % 8 == 0) ctrl.duration.coerceAtLeast(0L) else it.durationMs
                         )
                     }
+                    delay(50L) // ~20fps smooth visualizer updates
+                } else {
+                    if (_state.value.visualizerBars.any { it > 0.1f }) {
+                        _state.update { it.copy(visualizerBars = List(24) { 0.08f }) }
+                    }
+                    delay(250L)
                 }
-                delay(500L)
             }
         }
     }

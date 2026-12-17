@@ -15,7 +15,9 @@ data class Song(
     val artworkUri: Uri?,
     val filePath: String? = null,
     val isOtg: Boolean = false,
-    val otgTreeUri: String? = null
+    val otgTreeUri: String? = null,
+    val fileType: String = "",
+    val bitrateKbps: Int = 0
 )
 
 @Immutable

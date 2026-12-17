@@ -75,6 +75,12 @@ class OfflineMusicService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
 
+        // Audio-only playback: disable video track rendering even for .mp4 video files
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+            .build()
+
         // Attach Audio Lab DSP effects & playback parameter hook directly to ExoPlayer
         app.audioLabController.attachToSession(player.audioSessionId)
         app.audioLabController.onPlaybackParamsChanged = { speed, pitch ->

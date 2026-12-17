@@ -1,12 +1,24 @@
 package com.mochy.offline.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -41,11 +52,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
+import com.mochy.offline.R
 import com.mochy.offline.lyrics.LyricsParser
 
 @Composable
@@ -70,6 +93,13 @@ fun NowPlayingScreen(
     val song = state.currentSong ?: return
     val duration = state.durationMs.coerceAtLeast(song.durationMs).coerceAtLeast(1L)
     val progress = (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    var showArtInsideVisualizer by remember(song.id) { mutableStateOf(false) }
+
+    val bitrate = state.liveBitrateKbps.takeIf { it > 0 } ?: song.bitrateKbps
+    val typeBadge = buildString {
+        append(song.fileType.ifBlank { "AUDIO" })
+        if (bitrate > 0) append(" • $bitrate kbps")
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -118,7 +148,7 @@ fun NowPlayingScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                // Lyrics Option Button (always accessible directly from player)
+                // Lyrics Option Button
                 FilledTonalIconButton(
                     onClick = onToggleLyrics,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -141,9 +171,9 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Main area: Artwork OR Synced Lyrics Panel
+            // Main area: Lyrics OR Cassette Visualizer (tap to open Album Art inside)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -217,34 +247,97 @@ fun NowPlayingScreen(
                         }
                     }
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.86f)
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(MochySurface),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        if (song.artworkUri != null) {
-                            AsyncImage(
-                                model = song.artworkUri,
-                                contentDescription = song.album,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                        // Small File Type & Bitrate Badge + Tap Hint
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = typeBadge,
+                                color = DashAccent,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(DashSurfaceHigh)
+                                    .border(1.dp, DashAccentSoft, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.MusicNote,
-                                contentDescription = null,
-                                tint = MochyAccent.copy(alpha = 0.8f),
-                                modifier = Modifier.size(96.dp)
+                            Text(
+                                text = if (showArtInsideVisualizer) "Tap for Visualizer" else "Tap for Album Art",
+                                color = DashTextMuted,
+                                fontSize = 11.sp
                             )
+                        }
+
+                        // Visualizer Box (Cassette + Mirrored Spectrum Bars, tap to open Album Art inside)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color(0xFF060608))
+                                .border(1.dp, DashSurfaceHigh, RoundedCornerShape(24.dp))
+                                .clickable { showArtInsideVisualizer = !showArtInsideVisualizer },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CassetteAndSpectrumVisualizer(
+                                isPlaying = state.isPlaying,
+                                bars = state.visualizerBars,
+                                dimmed = showArtInsideVisualizer
+                            )
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = showArtInsideVisualizer,
+                                enter = fadeIn(tween(220)),
+                                exit = fadeOut(tween(220))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.88f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(210.dp)
+                                            .clip(RoundedCornerShape(22.dp))
+                                            .background(DashSurface)
+                                            .border(2.dp, DashAccent, RoundedCornerShape(22.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (song.artworkUri != null) {
+                                            AsyncImage(
+                                                model = song.artworkUri,
+                                                contentDescription = song.album,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_launcher),
+                                                contentDescription = "Dash Player Icon",
+                                                modifier = Modifier.size(120.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             // Track Info
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -266,7 +359,7 @@ fun NowPlayingScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Seek Bar
             Slider(
@@ -348,6 +441,137 @@ fun NowPlayingScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun CassetteAndSpectrumVisualizer(
+    isPlaying: Boolean,
+    bars: List<Float>,
+    dimmed: Boolean
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "cassetteReel")
+    val reelAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "reelRotation"
+    )
+    val activeAngle = if (isPlaying) reelAngle else 0f
+    val alpha = if (dimmed) 0.15f else 1f
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Cassette Deck Canvas
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth(0.88f)
+                .weight(0.56f)
+        ) {
+            val w = size.width
+            val h = size.height
+            // Outer shell
+            drawRoundRect(
+                color = Color(0xFF141418).copy(alpha = alpha),
+                topLeft = Offset(0f, 0f),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(14.dp.toPx())
+            )
+            drawRoundRect(
+                color = Color(0xFF2D2D36).copy(alpha = alpha),
+                topLeft = Offset(0f, 0f),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(14.dp.toPx()),
+                style = Stroke(2.dp.toPx())
+            )
+            // Inner label strip
+            drawRoundRect(
+                color = Color(0xFF1E1E24).copy(alpha = alpha),
+                topLeft = Offset(w * 0.08f, h * 0.12f),
+                size = Size(w * 0.84f, h * 0.56f),
+                cornerRadius = CornerRadius(8.dp.toPx())
+            )
+            drawRoundRect(
+                color = DashAccentSoft.copy(alpha = alpha),
+                topLeft = Offset(w * 0.08f, h * 0.12f),
+                size = Size(w * 0.84f, h * 0.14f),
+                cornerRadius = CornerRadius(6.dp.toPx())
+            )
+            // Tape window
+            drawRoundRect(
+                color = Color(0xFF070709).copy(alpha = alpha),
+                topLeft = Offset(w * 0.22f, h * 0.34f),
+                size = Size(w * 0.56f, h * 0.28f),
+                cornerRadius = CornerRadius(8.dp.toPx())
+            )
+
+            // Left & Right spinning reels
+            val reelRadius = (h * 0.115f).coerceAtLeast(12.dp.toPx())
+            val centers = listOf(
+                Offset(w * 0.34f, h * 0.48f),
+                Offset(w * 0.66f, h * 0.48f)
+            )
+            centers.forEach { center ->
+                drawCircle(
+                    color = DashAccent.copy(alpha = alpha),
+                    radius = reelRadius,
+                    center = center,
+                    style = Stroke(2.dp.toPx())
+                )
+                drawCircle(
+                    color = Color(0xFF08080A).copy(alpha = alpha),
+                    radius = reelRadius * 0.35f,
+                    center = center
+                )
+                rotate(degrees = activeAngle, pivot = center) {
+                    val spoke = reelRadius * 0.72f
+                    val inner = reelRadius * 0.38f
+                    drawLine(DashAccent.copy(alpha = alpha), Offset(center.x - spoke, center.y), Offset(center.x - inner, center.y), 2.dp.toPx())
+                    drawLine(DashAccent.copy(alpha = alpha), Offset(center.x + inner, center.y), Offset(center.x + spoke, center.y), 2.dp.toPx())
+                    drawLine(DashAccent.copy(alpha = alpha), Offset(center.x, center.y - spoke), Offset(center.x, center.y - inner), 2.dp.toPx())
+                    drawLine(DashAccent.copy(alpha = alpha), Offset(center.x, center.y + inner), Offset(center.x, center.y + spoke), 2.dp.toPx())
+                }
+            }
+
+            // Bottom capstan pins
+            drawCircle(DashAccent.copy(alpha = 0.7f * alpha), 3.dp.toPx(), Offset(w * 0.35f, h * 0.84f))
+            drawCircle(DashAccent.copy(alpha = 0.7f * alpha), 3.dp.toPx(), Offset(w * 0.65f, h * 0.84f))
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Symmetrical Mirrored Vertical Spectrum Bars
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.36f)
+        ) {
+            val count = bars.size.coerceAtLeast(1)
+            val slotW = size.width / count
+            val barW = (slotW * 0.56f).coerceAtLeast(3.dp.toPx())
+            val midY = size.height / 2f
+
+            bars.forEachIndexed { i, level ->
+                val clamped = level.coerceIn(0.06f, 1.0f)
+                val barH = clamped * size.height * 0.90f
+                val x = i * slotW + (slotW - barW) / 2f
+                val barColor = if (i % 3 == 0) DashAccent.copy(alpha = alpha) else DashText.copy(alpha = alpha)
+                drawRoundRect(
+                    color = barColor,
+                    topLeft = Offset(x, midY - barH / 2f),
+                    size = Size(barW, barH),
+                    cornerRadius = CornerRadius(barW / 2f)
+                )
+            }
         }
     }
 }
