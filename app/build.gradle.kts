@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.mochy.offline"
+    namespace = "com.dash.music"
     compileSdk = 35
 
     defaultConfig {
         applicationId = "com.dash.music"
         minSdk = 23
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.5.0"
+        versionCode = 8
+        versionName = "1.6.0"
 
         vectorDrawables.useSupportLibrary = true
     }

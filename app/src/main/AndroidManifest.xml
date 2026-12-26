@@ -29,13 +29,13 @@
         android:required="false" />
 
     <application
-        android:name=".MochyOfflineApp"
+        android:name=".DashPlayerApp"
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@drawable/ic_launcher"
         android:supportsRtl="false"
-        android:theme="@style/Theme.MochyOffline">
+        android:theme="@style/Theme.DashPlayer">
 
         <activity
             android:name=".MainActivity"
