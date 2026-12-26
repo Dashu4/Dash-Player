@@ -4,7 +4,6 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.MediaCodecList
 import android.media.audiofx.BassBoost
-import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
@@ -29,7 +28,6 @@ class AudioLabController(
 ) {
     val dspProcessor = DashDspProcessor()
 
-    private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     @Suppress("DEPRECATION")
     private var virtualizer: Virtualizer? = null
@@ -39,12 +37,30 @@ class AudioLabController(
 
     private val hasAtmosDecoder: Boolean = detectAtmosDecoder()
     private val hasAndroidSpatializer: Boolean = detectSpatializer(context)
-    private val deviceSupportsSurround: Boolean = hasAtmosDecoder || hasAndroidSpatializer
+
+    // 10-Band Custom Float Biquad EQ (replaces vendor 5-band system EQ)
+    private fun load10Bands(): List<EqBand> {
+        return DashDspProcessor.EQ_FREQS.mapIndexed { idx, freq ->
+            val savedMb = preferences.getBandLevel(idx).coerceIn(-1200, 1200)
+            dspProcessor.setEqBandDb(idx, savedMb / 100f)
+            EqBand(
+                index = idx,
+                centerFreqHz = freq.toInt(),
+                minLevelMb = -1200,
+                maxLevelMb = 1200,
+                levelMb = savedMb
+            )
+        }
+    }
 
     // Default Dolby Atmos & Surround OFF on all devices; when toggled ON, unsupported phones run Software Binaural Surround
     private val initialDolbyAtmos: Boolean = preferences.getDolbyAtmos(false)
     private val initialMasterEnabled: Boolean =
-        preferences.audioLabEnabled.value || initialDolbyAtmos || preferences.getMegaBassEnabled()
+        preferences.audioLabEnabled.value ||
+            initialDolbyAtmos ||
+            preferences.getMegaBassEnabled() ||
+            preferences.getCarModeEnabled() ||
+            preferences.getCrossfeedEnabled()
 
     private val _state = MutableStateFlow(
         AudioLabState(
@@ -53,10 +69,15 @@ class AudioLabController(
             virtualizerStrength = preferences.virtualizer.value,
             loudnessGainMb = preferences.loudnessMb.value,
             presetName = preferences.eqPreset.value,
+            bands = load10Bands(),
             dolbyAtmosEnabled = initialDolbyAtmos,
             surroundWidth = preferences.getSurroundWidth(),
             hasAtmosDecoder = hasAtmosDecoder,
             hasAndroidSpatializer = hasAndroidSpatializer,
+            preampDb = preferences.getPreampDb(),
+            carModeEnabled = preferences.getCarModeEnabled(),
+            crossfeedEnabled = preferences.getCrossfeedEnabled(),
+            isFloatDspActive = true,
             megaBassEnabled = preferences.getMegaBassEnabled(),
             megaBassMode = preferences.getMegaBassMode(),
             megaBassLevel = preferences.getMegaBassLevel(),
@@ -68,14 +89,17 @@ class AudioLabController(
     var onPlaybackParamsChanged: ((speed: Float, pitch: Float) -> Unit)? = null
 
     val presets: Map<String, IntArray> = linkedMapOf(
-        "Flat" to intArrayOf(0, 0, 0, 0, 0),
-        "Bass Boost" to intArrayOf(600, 450, 100, 0, 50),
-        "Vocal" to intArrayOf(-150, 0, 450, 350, 50),
-        "Rock" to intArrayOf(400, 200, -100, 250, 450),
-        "Pop" to intArrayOf(150, 350, 250, 100, 200),
-        "Jazz" to intArrayOf(300, 150, -100, 200, 350),
-        "Classical" to intArrayOf(350, 200, -100, 200, 400),
-        "Electronic" to intArrayOf(550, 300, -50, 250, 500)
+        "Flat" to intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        "Harman" to intArrayOf(250, 350, 200, -100, -50, 0, 150, 250, 200, 100),
+        "Clarity" to intArrayOf(-100, 0, 100, -150, 0, 150, 300, 400, 450, 350),
+        "V-Shape" to intArrayOf(500, 400, 200, -100, -200, -150, 100, 300, 450, 500),
+        "Bass Boost" to intArrayOf(650, 600, 450, 200, 50, 0, 0, 50, 100, 100),
+        "Vocal" to intArrayOf(-200, -100, 0, 150, 350, 450, 400, 250, 100, 0),
+        "Rock" to intArrayOf(450, 350, 200, -50, -150, 50, 250, 350, 450, 400),
+        "Pop" to intArrayOf(150, 250, 350, 200, 0, 100, 250, 300, 250, 150),
+        "Jazz" to intArrayOf(300, 200, 100, 150, -100, -50, 150, 250, 300, 250),
+        "Classical" to intArrayOf(350, 250, 150, 0, -50, 0, 150, 250, 350, 400),
+        "Electronic" to intArrayOf(550, 500, 300, 0, -150, 50, 200, 350, 450, 500)
     )
 
     val reverbPresetNames = listOf(
@@ -117,42 +141,13 @@ class AudioLabController(
         release()
         currentSessionId = audioSessionId
 
-        val bands = mutableListOf<EqBand>()
-        var supported = false
         val masterOn = _state.value.enabled
-
-        try {
-            val eq = Equalizer(0, audioSessionId)
-            val range = eq.bandLevelRange
-            val minMb = range[0].toInt()
-            val maxMb = range[1].toInt()
-            val numBands = eq.numberOfBands.toInt()
-            for (i in 0 until numBands) {
-                val saved = preferences.getBandLevel(i).coerceIn(minMb, maxMb)
-                eq.setBandLevel(i.toShort(), saved.toShort())
-                bands.add(
-                    EqBand(
-                        index = i,
-                        centerFreqHz = eq.getCenterFreq(i.toShort()) / 1000,
-                        minLevelMb = minMb,
-                        maxLevelMb = maxMb,
-                        levelMb = saved
-                    )
-                )
-            }
-            eq.enabled = masterOn
-            equalizer = eq
-            supported = true
-        } catch (_: Exception) {
-            equalizer = null
-        }
 
         try {
             bassBoost = BassBoost(0, audioSessionId).apply {
                 setStrength(_state.value.bassBoostStrength.toShort())
                 enabled = masterOn
             }
-            supported = true
         } catch (_: Exception) {
             bassBoost = null
         }
@@ -164,7 +159,6 @@ class AudioLabController(
                 setStrength(effStrength.toShort())
                 enabled = masterOn
             }
-            supported = true
         } catch (_: Exception) {
             virtualizer = null
         }
@@ -174,7 +168,6 @@ class AudioLabController(
                 setTargetGain(_state.value.loudnessGainMb)
                 enabled = masterOn && _state.value.loudnessEnabled
             }
-            supported = true
         } catch (_: Exception) {
             loudnessEnhancer = null
         }
@@ -184,7 +177,6 @@ class AudioLabController(
                 preset = _state.value.reverbPreset.toShort()
                 enabled = masterOn && (_state.value.reverbEnabled || _state.value.audio8dEnabled || _state.value.sims3dEnabled)
             }
-            supported = true
         } catch (_: Exception) {
             presetReverb = null
         }
@@ -192,8 +184,8 @@ class AudioLabController(
         syncDspProcessor()
 
         _state.value = _state.value.copy(
-            bands = bands,
-            isSupported = supported,
+            isSupported = true,
+            isFloatDspActive = dspProcessor.isFloatActive,
             hasAtmosDecoder = hasAtmosDecoder,
             hasAndroidSpatializer = hasAndroidSpatializer
         )
@@ -210,7 +202,6 @@ class AudioLabController(
 
     private fun syncHardwareFx() {
         val s = _state.value
-        runCatching { equalizer?.enabled = s.enabled }
         runCatching { bassBoost?.enabled = s.enabled }
         runCatching {
             @Suppress("DEPRECATION")
@@ -238,6 +229,10 @@ class AudioLabController(
     private fun syncDspProcessor() {
         val s = _state.value
         dspProcessor.masterEnabled = s.enabled
+        dspProcessor.preampDb = s.preampDb
+        dspProcessor.carModeEnabled = s.carModeEnabled
+        dspProcessor.crossfeedEnabled = s.crossfeedEnabled
+        dspProcessor.replayGainDb = s.replayGainDb
         dspProcessor.monoEnabled = s.monoAudioEnabled
         dspProcessor.soundMixerEnabled = s.soundMixerEnabled
         dspProcessor.stereoBalance = s.stereoBalance
@@ -278,7 +273,7 @@ class AudioLabController(
         val clamped = levelMb.coerceIn(target.minLevelMb, target.maxLevelMb)
         preferences.setBandLevel(bandIndex, clamped)
         preferences.setEqPreset("Custom")
-        runCatching { equalizer?.setBandLevel(bandIndex.toShort(), clamped.toShort()) }
+        dspProcessor.setEqBandDb(bandIndex, clamped / 100f)
         _state.value = _state.value.copy(
             presetName = "Custom",
             bands = currentBands.map { if (it.index == bandIndex) it.copy(levelMb = clamped) else it }
@@ -292,10 +287,34 @@ class AudioLabController(
             val raw = gains.getOrElse(idx) { 0 }
             val clamped = raw.coerceIn(band.minLevelMb, band.maxLevelMb)
             preferences.setBandLevel(band.index, clamped)
-            runCatching { equalizer?.setBandLevel(band.index.toShort(), clamped.toShort()) }
+            dspProcessor.setEqBandDb(band.index, clamped / 100f)
             band.copy(levelMb = clamped)
         }
         _state.value = _state.value.copy(presetName = name, bands = updatedBands)
+    }
+
+    fun setPreampDb(db: Float) {
+        val clamped = db.coerceIn(-12f, 6f)
+        preferences.setPreampDb(clamped)
+        _state.value = _state.value.copy(preampDb = clamped)
+        syncDspProcessor()
+    }
+
+    fun setCarModeEnabled(enabled: Boolean) {
+        preferences.setCarModeEnabled(enabled)
+        _state.value = _state.value.copy(carModeEnabled = enabled, enabled = if (enabled) true else _state.value.enabled)
+        syncDspProcessor()
+    }
+
+    fun setCrossfeedEnabled(enabled: Boolean) {
+        preferences.setCrossfeedEnabled(enabled)
+        _state.value = _state.value.copy(crossfeedEnabled = enabled, enabled = if (enabled) true else _state.value.enabled)
+        syncDspProcessor()
+    }
+
+    fun setReplayGainDb(db: Float) {
+        _state.value = _state.value.copy(replayGainDb = db.coerceIn(-12f, 12f))
+        syncDspProcessor()
     }
 
     fun setBassBoost(strength: Int) {
@@ -514,12 +533,10 @@ class AudioLabController(
 
     @Synchronized
     fun release() {
-        runCatching { equalizer?.release() }
         runCatching { bassBoost?.release() }
         runCatching { virtualizer?.release() }
         runCatching { loudnessEnhancer?.release() }
         runCatching { presetReverb?.release() }
-        equalizer = null
         bassBoost = null
         virtualizer = null
         loudnessEnhancer = null

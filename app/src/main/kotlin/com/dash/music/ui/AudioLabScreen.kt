@@ -149,8 +149,8 @@ fun AudioLabScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Master Audio FX", color = DashText, fontWeight = FontWeight.Bold)
                     Text(
-                        if (audioLab.isSupported) "Enables EQ, Surround, 3D Sims, 8D & DSP"
-                        else "Play a song to initialize hardware effects",
+                        if (audioLab.isFloatDspActive) "32-Bit Float DSP Active • 10-Band EQ, Car, BS2B & Surround"
+                        else "DSP Ready • 10-Band EQ, Car Mode, BS2B & Surround",
                         color = DashTextMuted,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -159,10 +159,39 @@ fun AudioLabScreen(
             }
         }
 
-        // Equalizer & Presets
+        // Car Audio Mode & BS2B Headphone Crossfeed
+        FxCard {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("True Car Audio Mode", color = DashText, fontWeight = FontWeight.SemiBold)
+                    Text("Road-noise bass punch & 250 Hz door-boom cut", color = DashTextMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                DashSwitch(checked = audioLab.carModeEnabled, onCheckedChange = controller::setCarModeEnabled)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Headphone Crossfeed (BS2B)", color = DashText, fontWeight = FontWeight.SemiBold)
+                    Text("Natural studio-monitor stereo blend for IEMs", color = DashTextMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                DashSwitch(checked = audioLab.crossfeedEnabled, onCheckedChange = controller::setCrossfeedEnabled)
+            }
+        }
+
+        // 10-Band Float Biquad Equalizer & Preamp
         if (audioLab.bands.isNotEmpty()) {
             FxCard {
-                Text("Presets & Equalizer", color = DashText, fontWeight = FontWeight.SemiBold)
+                Text("10-Band Float EQ (${audioLab.presetName})", color = DashText, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(8.dp))
+                LabeledSlider(
+                    label = "Preamp Gain",
+                    valueText = "%+.1f dB".format(audioLab.preampDb),
+                    value = audioLab.preampDb,
+                    range = -12f..6f,
+                    enabled = audioLab.enabled,
+                    onValueChange = controller::setPreampDb
+                )
+                Spacer(modifier = Modifier.height(8.dp))
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier
@@ -355,7 +384,10 @@ fun AudioLabScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Audio Normalization", color = DashText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Smart Dynamic Loudness", color = DashText, fontWeight = FontWeight.SemiBold)
+                    Text("RMS envelope leveling + soft peak limiter", color = DashTextMuted, style = MaterialTheme.typography.bodySmall)
+                }
                 DashSwitch(checked = audioLab.normalizationEnabled, onCheckedChange = controller::setNormalizationEnabled)
             }
             Spacer(modifier = Modifier.height(6.dp))

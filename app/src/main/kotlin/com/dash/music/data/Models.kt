@@ -111,6 +111,13 @@ data class AudioLabState(
     val hasAtmosDecoder: Boolean = false,
     val hasAndroidSpatializer: Boolean = false,
 
+    // 10-Band Float Biquad EQ Preamp + Car Mode + BS2B Crossfeed + Float Pipeline
+    val preampDb: Float = 0f,           // -12f..+6f dB
+    val carModeEnabled: Boolean = false,
+    val crossfeedEnabled: Boolean = false,
+    val isFloatDspActive: Boolean = true,
+    val replayGainDb: Float = 0f,
+
     // Mega Bass (Sony Clear Bass inspired dual-biquad DSP)
     val megaBassEnabled: Boolean = false,
     val megaBassMode: String = "Deep",  // Punch, Deep, Extreme

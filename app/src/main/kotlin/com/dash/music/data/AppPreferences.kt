@@ -63,6 +63,21 @@ class AppPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_CLEAN_SUB_RUMBLE, enabled).apply()
     }
 
+    fun getPreampDb(): Float = prefs.getFloat(KEY_PREAMP_DB, 0f)
+    fun setPreampDb(db: Float) {
+        prefs.edit().putFloat(KEY_PREAMP_DB, db.coerceIn(-12f, 6f)).apply()
+    }
+
+    fun getCarModeEnabled(): Boolean = prefs.getBoolean(KEY_CAR_MODE, false)
+    fun setCarModeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CAR_MODE, enabled).apply()
+    }
+
+    fun getCrossfeedEnabled(): Boolean = prefs.getBoolean(KEY_CROSSFEED, false)
+    fun setCrossfeedEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CROSSFEED, enabled).apply()
+    }
+
     fun getLastSongId(): String? = prefs.getString(KEY_LAST_SONG_ID, null)
     fun getLastPositionMs(): Long = prefs.getLong(KEY_LAST_POSITION_MS, 0L)
     fun savePlaybackState(songId: String, positionMs: Long) {
@@ -265,6 +280,9 @@ class AppPreferences(context: Context) {
         private const val KEY_MEGA_BASS_MODE = "mega_bass_mode"
         private const val KEY_MEGA_BASS_LEVEL = "mega_bass_level"
         private const val KEY_CLEAN_SUB_RUMBLE = "clean_sub_rumble"
+        private const val KEY_PREAMP_DB = "preamp_db"
+        private const val KEY_CAR_MODE = "car_mode_enabled"
+        private const val KEY_CROSSFEED = "bs2b_crossfeed_enabled"
         private const val KEY_LAST_SONG_ID = "last_song_id"
         private const val KEY_LAST_POSITION_MS = "last_position_ms"
         private const val KEY_OTG_URIS = "otg_tree_uris"

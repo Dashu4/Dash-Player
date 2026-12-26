@@ -656,7 +656,7 @@ fun DashPlayerScreen(
                     }
 
                     Text(
-                        "Dash Player v1.6.0 • com.dash.music • Android 6.0+",
+                        "Dash Player v1.7.0 • com.dash.music • Android 6.0+",
                         color = DashTextMuted,
                         style = MaterialTheme.typography.labelSmall
                     )
